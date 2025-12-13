@@ -42,6 +42,11 @@ export default function ListaEspera({
     cuil: "",
     matricula: "",
   });
+  const [pacienteSugerido, setPacienteSugerido] = useState<{
+    cuil: string;
+    razones: string[];
+  } | null>(null);
+  const [loadingSugerencia, setLoadingSugerencia] = useState(false);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -104,6 +109,32 @@ export default function ListaEspera({
     }
   }, [userRole]);
 
+  const cargarSugerenciaAgente = useCallback(async (): Promise<void> => {
+    if (ingresos.length === 0 || userRole !== "medico") {
+      return;
+    }
+    setLoadingSugerencia(true);
+    try {
+      const res = await fetch("/api/urgencias/paciente-sugerido");
+      if (!res.ok) {
+        throw new Error("Error al obtener sugerencia del agente");
+      }
+      const data = await res.json();
+      if (data.sugerencia && data.cuil) {
+        setPacienteSugerido({
+          cuil: data.cuil,
+          razones: data.razones || [],
+        });
+      } else {
+        setPacienteSugerido(null);
+      }
+    } catch (err) {
+      console.error(err);
+      setPacienteSugerido(null);
+    }
+    setLoadingSugerencia(false);
+  }, [ingresos.length, userRole]);
+
   useEffect(() => {
     cargarIngresos();
   }, [cargarIngresos, refreshTrigger]);
@@ -111,6 +142,10 @@ export default function ListaEspera({
   useEffect(() => {
     cargarMisIngresos();
   }, [cargarMisIngresos, refreshTrigger]);
+
+  useEffect(() => {
+    cargarSugerenciaAgente();
+  }, [cargarSugerenciaAgente, refreshTrigger]);
 
   const estadoEsEnProceso = useCallback((estado?: string): boolean => {
     if (!estado) {
@@ -123,6 +158,10 @@ export default function ListaEspera({
     () => ingresosAsignados.some((ingreso) => estadoEsEnProceso(ingreso.estado)),
     [estadoEsEnProceso, ingresosAsignados],
   );
+
+  const normalizarCuil = (cuil: string): string => {
+    return cuil.replace(/\D/g, "");
+  };
 
   const getNivelColor = (nivel: string) => {
     switch (nivel) {
@@ -181,6 +220,7 @@ export default function ListaEspera({
       setToastType("success");
       await cargarIngresos();
       await cargarMisIngresos();
+      await cargarSugerenciaAgente();
       if (onReclamoExitoso) {
         onReclamoExitoso();
       }
@@ -189,6 +229,13 @@ export default function ListaEspera({
       setMessage("Error: " + err.message);
     }
     setLoadingCuil("");
+  };
+
+  const handleReclamarPacienteSugerido = async () => {
+    if (!pacienteSugerido) {
+      return;
+    }
+    await handleReclamarPaciente(pacienteSugerido.cuil);
   };
 
   return (
@@ -207,20 +254,63 @@ export default function ListaEspera({
             Lista de Espera
           </h3>
           {userRole === "medico" && (
-            <button
-              onClick={() => handleReclamarPaciente()}
-              className="btn btn-primary"
-              style={{ padding: "0.5rem 1rem" }}
-              disabled={!!loadingCuil || doctorOcupado}
-            >
-              {loadingCuil
-                ? "Reclamando..."
-                : doctorOcupado
-                  ? "Ocupado"
-                  : "Reclamar"}
-            </button>
+            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+              {pacienteSugerido && (
+                <button
+                  onClick={handleReclamarPacienteSugerido}
+                  className="btn"
+                  style={{
+                    padding: "0.5rem 1rem",
+                    background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+                    color: "white",
+                    border: "none",
+                    fontWeight: 600,
+                  }}
+                  disabled={!!loadingCuil || doctorOcupado || loadingSugerencia}
+                  title={`Paciente sugerido por el agente: ${pacienteSugerido.razones.join(", ")}`}
+                >
+                  {loadingSugerencia
+                    ? "Analizando..."
+                    : loadingCuil === pacienteSugerido.cuil
+                      ? "Reclamando..."
+                      : "🤖 Reclamar Sugerido"}
+                </button>
+              )}
+              <button
+                onClick={() => handleReclamarPaciente()}
+                className="btn btn-primary"
+                style={{ padding: "0.5rem 1rem" }}
+                disabled={!!loadingCuil || doctorOcupado}
+              >
+                {loadingCuil
+                  ? "Reclamando..."
+                  : doctorOcupado
+                    ? "Ocupado"
+                    : "Reclamar"}
+              </button>
+            </div>
           )}
         </div>
+
+        {pacienteSugerido && pacienteSugerido.razones.length > 0 && (
+          <div
+            style={{
+              padding: "0.75rem",
+              borderRadius: "0.5rem",
+              marginBottom: "1rem",
+              background: "rgba(102, 126, 234, 0.1)",
+              border: "1px solid rgba(102, 126, 234, 0.3)",
+              color: "var(--foreground)",
+            }}
+          >
+            <div style={{ fontWeight: 600, marginBottom: "0.25rem" }}>
+              🤖 Sugerencia del Agente:
+            </div>
+            <div style={{ fontSize: "0.875rem", color: "var(--secondary)" }}>
+              {pacienteSugerido.razones.join(" • ")}
+            </div>
+          </div>
+        )}
 
         {message && (
           <div
@@ -294,7 +384,23 @@ export default function ListaEspera({
                     style={{ borderBottom: "1px solid var(--card-border)" }}
                   >
                     <td style={{ padding: "1rem" }}>
-                      {ingreso.paciente.nombre} {ingreso.paciente.apellido}
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                        {pacienteSugerido && 
+                         normalizarCuil(pacienteSugerido.cuil) === normalizarCuil(ingreso.paciente.cuil.valor) && (
+                          <span
+                            style={{
+                              fontSize: "1.2rem",
+                              lineHeight: 1,
+                            }}
+                            title="Sugerido por el agente"
+                          >
+                            🤖
+                          </span>
+                        )}
+                        <span>
+                          {ingreso.paciente.nombre} {ingreso.paciente.apellido}
+                        </span>
+                      </div>
                     </td>
                     <td style={{ padding: "1rem" }}>
                       {ingreso.paciente.cuil.valor}

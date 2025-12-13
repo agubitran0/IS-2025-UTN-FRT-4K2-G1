@@ -20,5 +20,9 @@ export const crearUrgenciasRouter = (urgenciasController: UrgenciasController): 
     urgenciasController.obtenerTodosLosPacientes(req, res);
   });
 
+  router.get('/paciente-sugerido', (req, res) => {
+    urgenciasController.obtenerPacienteSugerido(req, res);
+  });
+
   return router;
 };

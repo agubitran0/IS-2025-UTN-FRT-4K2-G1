@@ -9,6 +9,7 @@ import { FrecuenciaCardiaca } from "../../models/valueobjects/frecuenciaCardiaca
 import { FrecuenciaRespiratoria } from "../../models/valueobjects/frecuenciaRespiratoria.js";
 import { TensionArterial } from "../../models/valueobjects/tensionArterial.js";
 import { Atencion } from "../../models/atencion.js";
+import { AgentePriorizacion } from "./agentePriorizacion.js";
 
 interface RegistrarUrgenciaArgs {
   cuil: string;
@@ -26,9 +27,11 @@ export class UrgenciaService {
   private repoPacientes: RepoPacientes;
   private listaEspera: Ingreso[] = [];
   private atenciones: Atencion[] = [];
+  private agentePriorizacion: AgentePriorizacion;
 
   public constructor(repoPacientes: RepoPacientes) {
     this.repoPacientes = repoPacientes;
+    this.agentePriorizacion = new AgentePriorizacion();
   }
 
   public registrarUrgencia({
@@ -133,6 +136,24 @@ export class UrgenciaService {
     return this.atenciones.filter(
       (atencion) => atencion.Doctor.Email.Valor === email,
     );
+  }
+
+  public obtenerPacienteSugeridoPorAgente(): Ingreso | null {
+    const ingresosPendientes = this.obtenerIngresosPendientes();
+    return this.agentePriorizacion.sugerirPacientePrioritario(
+      ingresosPendientes,
+    );
+  }
+
+  public obtenerRazonesPriorizacion(cuilPaciente: string): string[] {
+    const ingresosPendientes = this.obtenerIngresosPendientes();
+    const ingreso = ingresosPendientes.find(
+      (i) => this.normalizarCuil(i.CuilPaciente) === this.normalizarCuil(cuilPaciente),
+    );
+    if (!ingreso) {
+      return [];
+    }
+    return this.agentePriorizacion.obtenerRazonesPriorizacion(ingreso);
   }
 
   private validarDisponibilidadDelDoctor(doctor: Doctor): void {

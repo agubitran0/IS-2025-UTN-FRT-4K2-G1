@@ -84,6 +84,30 @@ export class Ingreso {
     return this.doctor;
   }
 
+  get Informe(): string {
+    return this.informe;
+  }
+
+  get Temperatura(): number {
+    return this.temperatura.Valor;
+  }
+
+  get FrecuenciaCardiaca(): number {
+    return this.frecuenciaCardiaca.Valor;
+  }
+
+  get FrecuenciaRespiratoria(): number {
+    return this.frecuenciaRespiratoria.Valor;
+  }
+
+  get TensionArterialSistolica(): number {
+    return this.tensionArterial.sistolica.Valor;
+  }
+
+  get TensionArterialDiastolica(): number {
+    return this.tensionArterial.diastolica.Valor;
+  }
+
   public cambiarEstado(nuevoEstado: EstadoIngreso): void {
     this.estado = nuevoEstado;
   }

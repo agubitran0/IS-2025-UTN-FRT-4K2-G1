@@ -122,6 +122,35 @@ export class UrgenciasController {
     }
   }
 
+  public async obtenerPacienteSugerido(req: Request, res: Response): Promise<void> {
+    try {
+      const pacienteSugerido = this.urgenciaService.obtenerPacienteSugeridoPorAgente();
+      
+      if (!pacienteSugerido) {
+        res.status(200).json({ 
+          sugerencia: null, 
+          razones: [],
+          mensaje: 'No hay pacientes en la lista de espera' 
+        });
+        return;
+      }
+
+      const cuilNormalizado = pacienteSugerido.CuilPaciente.replace(/\D/g, "");
+      const razones = this.urgenciaService.obtenerRazonesPriorizacion(
+        pacienteSugerido.CuilPaciente
+      );
+
+      res.status(200).json({
+        sugerencia: pacienteSugerido.toJSON(),
+        razones: razones,
+        cuil: cuilNormalizado
+      });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
+      res.status(500).json({ error: errorMessage });
+    }
+  }
+
   private obtenerNivelEmergencia(nivel: string): NivelEmergencia {
     const niveles = [
       NivelEmergencia.CRITICA,
